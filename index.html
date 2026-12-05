@@ -542,14 +542,11 @@
     var root = document.getElementById('book-call');
     if (!root) return;
 
-    var WHATSAPP_NUMBER = '918109954207';
-
     var form = root.querySelector('#bc-form');
     var errorEl = root.querySelector('#bc-error');
     var resultEl = root.querySelector('#bc-result');
     var msgEl = root.querySelector('#bc-message');
-    var waBtn = root.querySelector('#bc-wa');
-    var copyBtn = root.querySelector('#bc-copy');
+    var submitBtn = root.querySelector('.bc-submit');
     var daySel = root.querySelector('#bc-day');
 
     var f = {
@@ -609,51 +606,73 @@
             });
             errorEl.textContent = 'Please add ' + joinList(missing.map(function (r) { return r.label; })) + ' so we can confirm your call.';
             errorEl.hidden = false;
-            resultEl.hidden = true;
+            if (resultEl) resultEl.hidden = true;
             missing[0].el.focus();
             return;
         }
 
         errorEl.hidden = true;
 
-        var lines = ['Hi Trost Studio, I would like to book a free strategy call.', ''];
-        lines.push('Name: ' + f.name.value.trim());
-        lines.push('Business: ' + f.business.value.trim());
-        if (f.type.value) lines.push('Business type: ' + f.type.value);
-        if (f.city.value.trim()) lines.push('City: ' + f.city.value.trim());
-        lines.push('Contact number: ' + f.phone.value.trim());
-        if (f.budget.value) lines.push('Monthly budget: ' + f.budget.value);
-        lines.push('Preferred day: ' + f.day.value);
-        lines.push('Preferred time (IST): ' + f.time.value);
-        lines.push('');
-        lines.push('Please confirm my call. Thank you.');
+        var payload = {
+            _subject: 'New Strategy Call Request — Trost Studio',
+            _template: 'table',
+            _captcha: 'false',
+            Name: f.name.value.trim(),
+            Business: f.business.value.trim(),
+            Business_type: f.type.value || '-',
+            City: f.city.value.trim() || '-',
+            Contact_number: f.phone.value.trim(),
+            Monthly_budget: f.budget.value || '-',
+            Preferred_day: f.day.value,
+            Preferred_time_IST: f.time.value
+        };
 
-        var message = lines.join('\n');
-        msgEl.value = message;
-        waBtn.href = 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(message);
-        resultEl.hidden = false;
-        resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
+        var summary = [
+            'Name: ' + payload.Name,
+            'Business: ' + payload.Business,
+            'Business type: ' + payload.Business_type,
+            'City: ' + payload.City,
+            'Contact number: ' + payload.Contact_number,
+            'Monthly budget: ' + payload.Monthly_budget,
+            'Preferred day: ' + payload.Preferred_day,
+            'Preferred time (IST): ' + payload.Preferred_time_IST
+        ].join('\n');
 
-    copyBtn.addEventListener('click', function () {
-        var text = msgEl.value;
-        function done() {
-            copyBtn.textContent = 'Copied';
-            setTimeout(function () { copyBtn.textContent = 'Copy message'; }, 2000);
-        }
-        function fallback() {
-            msgEl.focus();
-            msgEl.select();
-            try { if (document.execCommand('copy')) done(); } catch (err) {}
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(done, fallback);
-        } else {
-            fallback();
-        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Sending...';
+
+        fetch('https://formsubmit.co/ajax/trost.studio11@gmail.com', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+        .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+        .then(function (res) {
+            if (res && (res.success === false || res.success === 'false')) throw new Error();
+            if (msgEl) msgEl.value = summary;
+            if (resultEl) {
+                var h = resultEl.querySelector('h3');
+                var p = resultEl.querySelector('p');
+                var actions = resultEl.querySelector('.bc-actions');
+                if (h) h.textContent = 'Call request sent';
+                if (p) p.textContent = 'We have received your details and will confirm your slot on the number you gave. Here is a copy of what you sent.';
+                if (actions) actions.style.display = 'none';
+                resultEl.hidden = false;
+                resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            form.reset();
+        })
+        .catch(function () {
+            errorEl.textContent = 'Something went wrong. Please email us at trost.studio11@gmail.com';
+            errorEl.hidden = false;
+        })
+        .finally(function () {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Book a call';
+        });
     });
 })();
-</script> 
+</script>
     <!-- CTA -->
     <section class="cta-section" id="contact">
         <h2 class="cta-title reveal">
